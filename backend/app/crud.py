@@ -338,9 +338,15 @@ def _get_cards(s: Session, column_id: int) -> list[Card]:
     )
 
 
+def _count_cards(s: Session, column_id: int) -> int:
+    return s.exec(
+        select(func.count()).select_from(Card).where(Card.column_id == column_id)
+    ).one()
+
+
 def create_card(s: Session, column_id: int, title: str) -> Card:
     """Create a new card at the end of the column."""
-    position = len(_get_cards(s, column_id))
+    position = _count_cards(s, column_id)
     card = Card(column_id=column_id, title=_clean_title(title), position=position)
     s.add(card)
     s.commit()
@@ -409,7 +415,7 @@ def copy_card(s: Session, card: Card, target_column_id: int) -> Card:
     new_card = Card(
         column_id=target_column_id,
         title=card.title,
-        position=len(_get_cards(s, target_column_id)),
+        position=_count_cards(s, target_column_id),
         label_id=card.label_id,
         is_revive=card.is_revive,
         prio=card.prio,
@@ -485,7 +491,12 @@ def sort_cards(s: Session, board: Board, by: str) -> None:
     else:
         label_map = {lb.id: (lb.name or "") for lb in get_labels(s)}
         key_fn = card_sort_by_prio_label_name(label_map)
-    for column in board.columns:
+    columns = s.exec(
+        select(Column)
+        .where(Column.board_id == board.id)
+        .options(selectinload(Column.cards))  # type: ignore[arg-type]
+    ).all()
+    for column in columns:
         cards = sorted(column.cards, key=key_fn)
         if not cards:
             continue
