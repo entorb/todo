@@ -32,7 +32,7 @@ if settings.env == "PROD":
         # auto integrations import every installed SDK at startup -> RAM
         auto_enabling_integrations=False,
         integrations=[
-            LoggingIntegration(capture_sentry_logs=True),
+            LoggingIntegration(event_level=logging.ERROR),
             StarletteIntegration(),
             FastApiIntegration(),
         ],
