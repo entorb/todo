@@ -5,12 +5,12 @@ description = "Kanban todo boards: FastAPI + SQLModel backend"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "bcrypt==5.0.0",
-    "fastapi==0.162.2",
-    "pydantic-settings==2.16.2",
+    "fastapi==0.165.0",
+    "pydantic-settings==2.16.3",
     "pyjwt==2.15.1",
-    "sentry-sdk==2.74.0",
+    "sentry-sdk==3.0.1",
     "slowapi==0.1.10",
-    "sqlmodel==0.0.48",
+    "sqlmodel==0.0.50",
     "uvicorn==0.54.0",
 ]
 
