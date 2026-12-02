@@ -123,9 +123,17 @@ export const useBoardStore = defineStore("board", () => {
     return await run(async () => deleteCard({ path: { card_id: cardId } }))
   }
 
-  async function moveCardTo(cardId: number, columnId: number, position?: number) {
+  async function moveCardTo(
+    cardId: number,
+    columnId: number,
+    position?: number,
+    isBacklog?: boolean,
+  ) {
     return await run(async () =>
-      moveCard({ path: { card_id: cardId }, body: { column_id: columnId, position } }),
+      moveCard({
+        path: { card_id: cardId },
+        body: { column_id: columnId, position, is_backlog: isBacklog },
+      }),
     )
   }
 

@@ -55,6 +55,19 @@ describe("BoardColumn", () => {
     ])
   })
 
+  it("backlog cards in collapsed section, not in draggable list or counts", () => {
+    const column = {
+      ...COLUMN,
+      cards: [...COLUMN.cards, { id: 3, column_id: 7, title: "later", is_backlog: true }],
+    }
+    seedBoard({ id: 1, key: "b", is_owner: true, columns: [column] })
+    const { wrapper } = mountApp(BoardColumn, { column })
+    expect(wrapper.findComponent(VueDraggable).findAll("[data-card-id]")).toHaveLength(2)
+    expect(wrapper.text()).toContain("1/2")
+    expect(wrapper.text()).toContain("Backlog (1)")
+    expect(wrapper.text()).not.toContain("later")
+  })
+
   it("owner can rename, non-owner cannot", async () => {
     const { wrapper } = setup()
     await wrapper.find('[aria-label="Column name"]').setValue(" Doing ")
@@ -97,12 +110,18 @@ describe("BoardColumn", () => {
     drop(list, 0, 1)
     expect(moveCard).toHaveBeenLastCalledWith({
       path: { card_id: 1 },
-      body: { column_id: 7, position: 1 },
+      body: { column_id: 7, position: 1, is_backlog: undefined },
+    })
+    // into backlog: position after the other active card
+    drop({ dataset: { columnId: "7", backlog: "1" } }, 0, 0)
+    expect(moveCard).toHaveBeenLastCalledWith({
+      path: { card_id: 1 },
+      body: { column_id: 7, position: 1, is_backlog: true },
     })
     drop({ dataset: { columnId: "8" } }, 0, 0)
     expect(moveCard).toHaveBeenLastCalledWith({
       path: { card_id: 1 },
-      body: { column_id: 8, position: 0 },
+      body: { column_id: 8, position: 0, is_backlog: undefined },
     })
   })
 })

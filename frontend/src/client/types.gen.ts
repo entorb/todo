@@ -111,6 +111,10 @@ export type CardBulkUpdate = {
    */
   is_revive?: boolean | null
   /**
+   * Is Backlog
+   */
+  is_backlog?: boolean | null
+  /**
    * Prio
    */
   prio?: boolean | null
@@ -118,6 +122,22 @@ export type CardBulkUpdate = {
    * Label Id
    */
   label_id?: number | null
+}
+
+/**
+ * CardCleanup
+ *
+ * Cleanup: card ids to delete and to move to backlog (disjoint).
+ */
+export type CardCleanup = {
+  /**
+   * Delete Ids
+   */
+  delete_ids?: Array<number>
+  /**
+   * Backlog Ids
+   */
+  backlog_ids?: Array<number>
 }
 
 /**
@@ -150,6 +170,10 @@ export type CardMove = {
    * Position
    */
   position?: number | null
+  /**
+   * Is Backlog
+   */
+  is_backlog?: boolean | null
 }
 
 /**
@@ -178,6 +202,10 @@ export type CardPublic = {
    * Is Revive
    */
   is_revive: boolean
+  /**
+   * Is Backlog
+   */
+  is_backlog: boolean
   /**
    * Label Id
    */
@@ -214,6 +242,10 @@ export type CardUpdate = {
    * Is Revive
    */
   is_revive?: boolean | null
+  /**
+   * Is Backlog
+   */
+  is_backlog?: boolean | null
   /**
    * Prio
    */
@@ -701,77 +733,35 @@ export type ExportBoardResponses = {
 
 export type ExportBoardResponse = ExportBoardResponses[keyof ExportBoardResponses]
 
-export type DeletableCardsData = {
-  body?: never
+export type CleanupCardsData = {
+  body: CardCleanup
   path: {
     /**
      * Board Id
      */
     board_id: number
   }
-  query: {
-    /**
-     * Mode
-     */
-    mode: "completed" | "all" | "2w"
-  }
-  url: "/api/boards/{board_id}/cards/deletable"
+  query?: never
+  url: "/api/boards/{board_id}/cleanup"
 }
 
-export type DeletableCardsErrors = {
+export type CleanupCardsErrors = {
   /**
    * Validation Error
    */
   422: HttpValidationError
 }
 
-export type DeletableCardsError = DeletableCardsErrors[keyof DeletableCardsErrors]
+export type CleanupCardsError = CleanupCardsErrors[keyof CleanupCardsErrors]
 
-export type DeletableCardsResponses = {
-  /**
-   * Response Deletable Cards
-   *
-   * Successful Response
-   */
-  200: Array<CardPublic>
-}
-
-export type DeletableCardsResponse = DeletableCardsResponses[keyof DeletableCardsResponses]
-
-export type DeleteCardsData = {
-  body?: never
-  path: {
-    /**
-     * Board Id
-     */
-    board_id: number
-  }
-  query: {
-    /**
-     * Mode
-     */
-    mode: "completed" | "all" | "2w"
-  }
-  url: "/api/boards/{board_id}/cards"
-}
-
-export type DeleteCardsErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type DeleteCardsError = DeleteCardsErrors[keyof DeleteCardsErrors]
-
-export type DeleteCardsResponses = {
+export type CleanupCardsResponses = {
   /**
    * Successful Response
    */
   200: CountResponse
 }
 
-export type DeleteCardsResponse = DeleteCardsResponses[keyof DeleteCardsResponses]
+export type CleanupCardsResponse = CleanupCardsResponses[keyof CleanupCardsResponses]
 
 export type CreateColumnData = {
   body: ColumnCreate

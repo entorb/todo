@@ -1,9 +1,7 @@
-from datetime import timedelta
-
 import pytest
 from app import crud
 from app.core.security import hash_secret, verify_secret
-from app.models import Board, BoardMember, Card, Label, User, utcnow
+from app.models import Board, BoardMember, Card, Label, User
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -175,39 +173,62 @@ class TestCard:
         for c in cards:
             session.refresh(c)
         assert all(c.is_revive and c.prio is None for c in cards)
+        crud.bulk_update_cards(session, ids[:1], {"is_backlog": True})
+        crud.bulk_update_cards(session, ids, {"is_backlog": None})
+        session.refresh(cards[0])
+        assert cards[0].is_backlog
 
-    def test_delete_on_board_without_columns(self, session):
+    def test_move_with_backlog(self, session, cols):
+        a = cols[0]
+        c1, bl, _c3 = _cards(session, a, "1", "bl", "3")
+        crud.update_card(session, bl, {"is_backlog": True})
+        assert _titles(session, a) == ["1", "3", "bl"]
+        # index counts active cards only, backlog stays last
+        crud.move_card(session, c1, a, 1)
+        assert _titles(session, a) == ["3", "1", "bl"]
+        # into backlog: position = active count (1, excl. card) + backlog index 1
+        crud.move_card(session, c1, a, 2, is_backlog=True)
+        assert _titles(session, a) == ["3", "bl", "1"]
+        crud.move_card(session, bl, a, 0, is_backlog=False)
+        assert _titles(session, a) == ["bl", "3", "1"]
+
+    def test_cleanup_on_board_without_columns(self, session):
         board = _board(session, "empty")
         assert board.id is not None
-        assert crud.delete_cards(session, board.id, "all") == 0
+        assert crud.cleanup_cards(session, board.id, [1], []) == 0
 
-    @pytest.mark.parametrize(
-        ("mode", "remaining", "repeat_reset"),
-        [
-            ("completed", ["open", "repeat"], True),
-            ("all", ["repeat"], True),
-            ("2w", ["open", "recent", "repeat"], False),
-        ],
-    )
-    def test_delete_modes(self, session, cols, mode, remaining, repeat_reset):
+    def test_cleanup(self, session, cols):
         a = cols[0]
         board_id = crud.get_column(session, 1, a).board_id
-        _open, old, recent, repeat = _cards(
-            session, a, "open", "old", "recent", "repeat"
+        gone, later, keep, repeat, open_repeat = _cards(
+            session, a, "gone", "later", "keep", "repeat", "open_repeat"
         )
-        for c in (old, recent, repeat):
-            crud.update_card(session, c, {"is_completed": True})
-        old.date_completed = utcnow() - timedelta(days=30)
-        repeat.date_completed = utcnow() - timedelta(days=30)
-        repeat.is_revive = True
-        session.add_all([old, repeat])
-        session.commit()
-        preview = {c.title for c in crud.get_deletable_cards(session, board_id, mode)}
-        count = crud.delete_cards(session, board_id, mode)
-        assert count == len(preview)
-        assert sorted(_titles(session, a)) == remaining
+        crud.update_card(session, repeat, {"is_completed": True, "is_revive": True})
+        crud.update_card(session, open_repeat, {"is_revive": True})
+        other = _board(session, "other")
+        assert other.id is not None
+        other_col = crud.create_column(session, other.id).id
+        assert other_col is not None
+        (foreign,) = _cards(session, other_col, "foreign")
+        with pytest.raises(crud.ConflictError):
+            crud.cleanup_cards(session, board_id, [gone.id], [gone.id])  # type: ignore[list-item]
+        created = (repeat.date_created, open_repeat.date_created)
+        count = crud.cleanup_cards(
+            session,
+            board_id,
+            [gone.id, foreign.id],  # type: ignore[list-item]
+            [later.id],  # type: ignore[list-item]
+        )
+        assert count == 1
+        assert _titles(session, a) == ["keep", "repeat", "open_repeat", "later"]
+        assert _titles(session, other_col) == ["foreign"]
+        session.refresh(keep)
         session.refresh(repeat)
-        assert (repeat.date_completed is None) is repeat_reset
+        session.refresh(open_repeat)
+        assert not keep.is_backlog
+        assert repeat.date_completed is None
+        assert repeat.date_created > created[0]  # completed revive: age restarts
+        assert open_repeat.date_created == created[1]  # open revive untouched
 
     def test_sort(self, session, cols):
         a = cols[0]

@@ -113,23 +113,21 @@ def test_conflict_409(client: TestClient, auth_headers: dict):
     assert r.json()["detail"] == "Board key must be unique"
 
 
-def test_bulk_and_delete_preview(client: TestClient, auth_headers: dict):
+def test_bulk_and_cleanup(client: TestClient, auth_headers: dict):
     h = auth_headers
     board_id, _, card_id = _setup(client, h)
     client.patch(f"/api/cards/{card_id}", json={"is_completed": True}, headers=h)
-    preview = client.get(
-        f"/api/boards/{board_id}/cards/deletable?mode=completed", headers=h
-    ).json()
-    assert [c["id"] for c in preview] == [card_id]
     r = client.patch(
         "/api/cards/bulk", json={"ids": [card_id], "is_revive": True}, headers=h
     )
     assert r.status_code == 204
-    r = client.delete(f"/api/boards/{board_id}/cards?mode=completed", headers=h)
+    r = client.post(f"/api/boards/{board_id}/cleanup", json={}, headers=h)
     assert r.json() == {"count": 0}
     card = client.get("/api/boards/plan", headers=h).json()["columns"][0]["cards"][0]
     assert card["is_revive"]
     assert card["date_completed"] is None  # repeat reset
+    r = client.patch(f"/api/cards/{card_id}", json={"is_backlog": True}, headers=h)
+    assert r.json()["is_backlog"]
     r = client.patch(
         "/api/cards/bulk", json={"ids": [card_id], "label_id": 999}, headers=h
     )
@@ -161,8 +159,7 @@ def test_member_card_actions_only(
         ("PATCH", f"/api/boards/{board_id}", {"name": "x"}),
         ("DELETE", f"/api/boards/{board_id}", None),
         ("GET", f"/api/boards/{board_id}/export", None),
-        ("GET", f"/api/boards/{board_id}/cards/deletable?mode=all", None),
-        ("DELETE", f"/api/boards/{board_id}/cards?mode=all", None),
+        ("POST", f"/api/boards/{board_id}/cleanup", {"delete_ids": [card_id]}),
         ("PUT", f"/api/boards/{board_id}/columns/order", {"ids": [col_id]}),
         ("POST", "/api/columns", {"board_id": board_id}),
         ("PATCH", f"/api/columns/{col_id}", {"name": "x"}),

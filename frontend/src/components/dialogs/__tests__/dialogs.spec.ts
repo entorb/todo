@@ -3,10 +3,9 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { button, dialogOk, mountApp, seedBoard } from "@/__tests__/mount.ts"
 import {
+  cleanupCards,
   createBoard,
   createLabel,
-  deletableCards,
-  deleteCards,
   deleteLabel,
   exportBoard,
   listBoards,
@@ -15,7 +14,7 @@ import {
   updateLabel,
 } from "@/client/index.ts"
 import BoardEditDialog from "@/components/dialogs/BoardEditDialog.vue"
-import DeleteCardsDialog from "@/components/dialogs/DeleteCardsDialog.vue"
+import CleanupDialog from "@/components/dialogs/CleanupDialog.vue"
 import ExportDialog from "@/components/dialogs/ExportDialog.vue"
 import LabelEditorDialog from "@/components/dialogs/LabelEditorDialog.vue"
 import LabelPickerDialog from "@/components/dialogs/LabelPickerDialog.vue"
@@ -192,45 +191,110 @@ describe("ExportDialog", () => {
   })
 })
 
-describe("DeleteCardsDialog", () => {
-  it("previews cards grouped by column, reloads on mode change, deletes", async () => {
+describe("CleanupDialog", () => {
+  const old = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, -1)
+  const recent = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, -1)
+  const card = (id: number, extra: object) => ({
+    id,
+    column_id: 7,
+    title: `c${id}`,
+    date_created: recent,
+    date_completed: null,
+    ...extra,
+  })
+  const pressed = (wrapper: VueWrapper, label: string) =>
+    wrapper.find(`[aria-label="${label}"]`).attributes("aria-pressed") === "true"
+
+  function setup() {
     seedBoard({
       id: 1,
       key: "b",
       columns: [
-        { id: 7, name: "Todo" },
-        { id: 8, name: "Done" },
+        {
+          id: 7,
+          name: "Todo",
+          cards: [
+            card(1, {}),
+            card(2, { prio: true }),
+            card(3, { is_revive: true }),
+            card(4, { is_backlog: true }),
+            card(5, { date_completed: old }),
+            card(6, { date_completed: recent }),
+          ],
+        },
+        { id: 8, name: "Empty", cards: [] },
       ],
     })
-    vi.mocked(deletableCards).mockResolvedValue({
-      data: [
-        { id: 1, column_id: 8, title: "a" },
-        { id: 2, column_id: 7, title: "b" },
-        { id: 3, column_id: 8, title: "c" },
-      ],
-    } as never)
-    const { wrapper } = mountApp(DeleteCardsDialog, { boardId: 1 })
-    await flushPromises()
-    expect(wrapper.findAll(".text-weight-bold").map((e) => e.text())).toEqual(["Done", "Todo"])
+    return mountApp(CleanupDialog, { boardId: 1 }).wrapper
+  }
 
-    await button(wrapper, "All").trigger("click")
+  it("sweep: open to backlog, completed deleted, important/revive/backlog kept", async () => {
+    const wrapper = setup()
+    expect(wrapper.text()).toContain("7d")
+    expect(wrapper.findAll(".text-weight-bold").map((e) => e.text())).toEqual(["Todo"])
+    expect(pressed(wrapper, "Backlog c1")).toBe(true)
+    expect(pressed(wrapper, "Keep c2")).toBe(true)
+    expect(pressed(wrapper, "Keep c3")).toBe(true)
+    expect(pressed(wrapper, "Keep c4")).toBe(true)
+    expect(wrapper.find('[aria-label="Backlog c4"]').exists()).toBe(false)
+    expect(pressed(wrapper, "Delete c5")).toBe(true)
+
+    // one choice per card: switching c1 to delete drops it from backlog
+    await wrapper.find('[aria-label="Delete c1"]').trigger("click")
+    await button(wrapper, "Apply").trigger("click")
     await flushPromises()
-    expect(deletableCards).toHaveBeenLastCalledWith({
+    expect(cleanupCards).toHaveBeenCalledWith({
       path: { board_id: 1 },
-      query: { mode: "all" },
+      body: { delete_ids: [1, 5, 6], backlog_ids: [] },
     })
-
-    await button(wrapper, "Delete").trigger("click")
-    await flushPromises()
-    expect(deleteCards).toHaveBeenCalledWith({ path: { board_id: 1 }, query: { mode: "all" } })
     expect(wrapper.emitted("ok")).toHaveLength(1)
   })
 
-  it("nothing to delete disables delete", async () => {
-    vi.mocked(deletableCards).mockResolvedValue({ data: [] } as never)
-    const { wrapper } = mountApp(DeleteCardsDialog, { boardId: 1 })
+  it("presets: completed > 2 weeks, delete all (revive kept)", async () => {
+    const wrapper = setup()
+    await button(wrapper, "Completed > 2 weeks").trigger("click")
+    await button(wrapper, "Apply").trigger("click")
     await flushPromises()
-    expect(wrapper.text()).toContain("No cards to delete")
-    expect(button(wrapper, "Delete").attributes("disabled")).toBeDefined()
+    expect(cleanupCards).toHaveBeenLastCalledWith({
+      path: { board_id: 1 },
+      body: { delete_ids: [5], backlog_ids: [] },
+    })
+    await button(wrapper, "Delete All").trigger("click")
+    await button(wrapper, "Apply").trigger("click")
+    await flushPromises()
+    expect(cleanupCards).toHaveBeenLastCalledWith({
+      path: { board_id: 1 },
+      body: { delete_ids: [1, 2, 4, 5, 6], backlog_ids: [] },
+    })
+  })
+
+  it("nothing chosen disables apply", () => {
+    seedBoard({ id: 1, key: "b", columns: [{ id: 7, name: "Todo", cards: [] }] })
+    const { wrapper } = mountApp(CleanupDialog, { boardId: 1 })
+    expect(wrapper.text()).toContain("No cards")
+    expect(button(wrapper, "Apply").attributes("disabled")).toBeDefined()
+  })
+
+  it("completed revive card alone enables apply, 2w cutoff is exact", async () => {
+    const d = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, -1)
+    seedBoard({
+      id: 1,
+      key: "b",
+      columns: [
+        {
+          id: 7,
+          name: "Todo",
+          cards: [
+            card(1, { is_revive: true, date_completed: recent }),
+            card(2, { date_completed: d(14.5) }),
+          ],
+        },
+      ],
+    })
+    const { wrapper } = mountApp(CleanupDialog, { boardId: 1 })
+    await button(wrapper, "Completed > 2 weeks").trigger("click")
+    expect(pressed(wrapper, "Delete c2")).toBe(true)
+    await wrapper.find('[aria-label="Keep c2"]').trigger("click")
+    expect(button(wrapper, "Apply").attributes("disabled")).toBeUndefined()
   })
 })

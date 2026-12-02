@@ -75,6 +75,10 @@ function setRevive(isRepeat: boolean) {
   void store.patchCard(props.card.id, { is_revive: isRepeat })
 }
 
+function setBacklog(isBacklog: boolean) {
+  void store.patchCard(props.card.id, { is_backlog: isBacklog })
+}
+
 function pickLabel() {
   $q.dialog({ component: LabelPickerDialog }).onOk((labelId: number | null) =>
     store.patchCard(props.card.id, { label_id: labelId }),
@@ -220,6 +224,17 @@ const prioOptions = computed(() =>
                 <q-icon name="repeat" />
               </q-item-section>
               <q-item-section>{{ card.is_revive ? "Unset Revive" : "Set Revive" }}</q-item-section>
+            </q-item>
+            <q-item
+              clickable
+              @click="setBacklog(!card.is_backlog)"
+            >
+              <q-item-section avatar>
+                <q-icon :name="card.is_backlog ? 'unarchive' : 'inventory_2'" />
+              </q-item-section>
+              <q-item-section>
+                {{ card.is_backlog ? "Restore from Backlog" : "Move to Backlog" }}
+              </q-item-section>
             </q-item>
             <q-item
               v-for="o in prioOptions"

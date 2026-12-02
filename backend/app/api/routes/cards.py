@@ -27,7 +27,7 @@ def create_card(data: CardCreate, session: SessionDep, user: CurrentUser) -> Car
 def bulk_update_cards(
     data: CardBulkUpdate, session: SessionDep, user: CurrentUser
 ) -> None:
-    """Set revive / prio / label on many cards. Explicit null unsets prio/label."""
+    """Set revive / backlog / prio / label on many cards. Null unsets prio/label."""
     crud.check_cards_owned(session, user.user_id, data.ids)
     values = data.model_dump(exclude_unset=True, exclude={"ids"})
     _check_label(session, values)
@@ -53,7 +53,9 @@ def move_card(
     """Move a card to column/position (default: end)."""
     card = crud.get_card(session, user.user_id, card_id)
     crud.get_column(session, user.user_id, data.column_id, owner_only=False)
-    card = crud.move_card(session, card, data.column_id, data.position)
+    card = crud.move_card(
+        session, card, data.column_id, data.position, is_backlog=data.is_backlog
+    )
     return CardPublic.model_validate(card, from_attributes=True)
 
 

@@ -22,9 +22,22 @@ watch(
 const isOwner = computed(() => store.board?.is_owner ?? false)
 const newTitle = ref("")
 // drag & drop updates the list optimistically, server order follows via moveCardTo
+// two lists, backlog kept at the end (server orders it last too); a drop sets the flag
 const cards = computed({
-  get: () => props.column.cards,
-  set: (value: CardPublic[]) => store.setCards(props.column.id, value),
+  get: () => props.column.cards.filter((c) => !c.is_backlog),
+  set: (value: CardPublic[]) =>
+    store.setCards(props.column.id, [
+      ...value.map((c) => ({ ...c, is_backlog: false })),
+      ...backlog.value,
+    ]),
+})
+const backlog = computed({
+  get: () => props.column.cards.filter((c) => c.is_backlog),
+  set: (value: CardPublic[]) =>
+    store.setCards(props.column.id, [
+      ...cards.value,
+      ...value.map((c) => ({ ...c, is_backlog: true })),
+    ]),
 })
 const closedCount = computed(() => cards.value.filter((c) => c.date_completed != null).length)
 /** closed/total per label, unlabeled last, empty if no card has a label */
@@ -85,7 +98,16 @@ function onCardDrop(event: DraggableEvent) {
   const targetColumnId = Number(event.to.dataset["columnId"])
   if (event.newIndex == null) return
   if (event.from === event.to && event.oldIndex === event.newIndex) return
-  void store.moveCardTo(cardId, targetColumnId, event.newIndex)
+  const toBacklog = event.to.dataset["backlog"] === "1"
+  if (!toBacklog && event.from.dataset["backlog"] !== "1") {
+    void store.moveCardTo(cardId, targetColumnId, event.newIndex)
+    return
+  }
+  // server position counts active cards first, then backlog
+  const target = store.board?.columns.find((c) => c.id === targetColumnId)
+  const active = target?.cards.filter((c) => !c.is_backlog && c.id !== cardId).length ?? 0
+  const position = toBacklog ? active + event.newIndex : event.newIndex
+  void store.moveCardTo(cardId, targetColumnId, position, toBacklog)
 }
 </script>
 
@@ -197,6 +219,31 @@ function onCardDrop(event: DraggableEvent) {
         />
       </template>
     </q-input>
+    <!-- always shown: open it to drop cards into an empty backlog -->
+    <q-expansion-item
+      class="backlog"
+      dense
+      :label="`Backlog (${backlog.length})`"
+    >
+      <VueDraggable
+        v-model="backlog"
+        class="column no-wrap card-list"
+        :data-column-id="column.id"
+        data-backlog="1"
+        group="cards"
+        handle=".card-handle"
+        :animation="150"
+        ghost-class="card-ghost"
+        @end="onCardDrop"
+      >
+        <TodoCard
+          v-for="card in backlog"
+          :key="card.id"
+          :card="card"
+          :column-name="column.name"
+        />
+      </VueDraggable>
+    </q-expansion-item>
   </div>
 </template>
 

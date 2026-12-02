@@ -29,7 +29,11 @@ it("drag card to other column persists", async ({ page }) => {
   await add.press("Enter")
   await expect(columns.first().locator(".todo-card")).toHaveCount(1)
 
-  await drag(page, columns.first().locator(".card-handle"), columns.nth(1).locator(".card-list"))
+  await drag(
+    page,
+    columns.first().locator(".card-handle"),
+    columns.nth(1).locator(".card-list").first(),
+  )
   await expect(columns.nth(1).locator(".todo-card")).toHaveCount(1)
 
   await page.reload()

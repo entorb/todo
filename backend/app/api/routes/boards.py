@@ -12,15 +12,13 @@ from app.models import (
     BoardPublic,
     BoardSummary,
     BoardUpdate,
-    CardPublic,
+    CardCleanup,
     CountResponse,
     ExportResponse,
     IdList,
 )
 
 router = APIRouter()
-
-DeleteMode = Literal["completed", "all", "2w"]
 
 
 @router.get("")
@@ -104,23 +102,14 @@ def export_board(
     return ExportResponse(text=text)
 
 
-@router.get("/{board_id}/cards/deletable")
-def deletable_cards(
-    board_id: int, mode: DeleteMode, session: SessionDep, user: CurrentUser
-) -> list[CardPublic]:
-    """Preview of cards a delete with this mode would remove."""
-    crud.get_board(session, user.user_id, board_id)
-    cards = crud.get_deletable_cards(session, board_id, mode)
-    return [CardPublic.model_validate(c, from_attributes=True) for c in cards]
-
-
-@router.delete("/{board_id}/cards")
-def delete_cards(
-    board_id: int, mode: DeleteMode, session: SessionDep, user: CurrentUser
+@router.post("/{board_id}/cleanup")
+def cleanup_cards(
+    board_id: int, data: CardCleanup, session: SessionDep, user: CurrentUser
 ) -> CountResponse:
-    """Delete non-repeat cards (completed, all, completed > 2 weeks)."""
+    """Delete / move to backlog given cards, reset completed revive cards."""
     crud.get_board(session, user.user_id, board_id)
-    return CountResponse(count=crud.delete_cards(session, board_id, mode))
+    count = crud.cleanup_cards(session, board_id, data.delete_ids, data.backlog_ids)
+    return CountResponse(count=count)
 
 
 def _public(board: Board, user_id: int) -> BoardPublic:

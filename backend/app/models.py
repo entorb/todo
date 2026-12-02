@@ -48,6 +48,11 @@ class Card(SQLModel, table=True):
         nullable=False,
         sa_column_kwargs={"server_default": "0"},
     )
+    is_backlog: bool = Field(
+        default=False,
+        nullable=False,
+        sa_column_kwargs={"server_default": "0"},
+    )
     label_id: int | None = Field(
         default=None, foreign_key="label.id", ondelete="SET NULL", index=True
     )
@@ -169,6 +174,7 @@ class CardPublic(SQLModel):
     title: str
     position: int
     is_revive: bool
+    is_backlog: bool
     label_id: int | None
     prio: bool | None
     date_created: NaiveDatetime
@@ -259,6 +265,7 @@ class CardUpdate(SQLModel):
     title: str | None = Field(default=None, min_length=1)
     is_completed: bool | None = None
     is_revive: bool | None = None
+    is_backlog: bool | None = None
     prio: bool | None = None
     label_id: int | None = None
 
@@ -268,6 +275,7 @@ class CardBulkUpdate(SQLModel):
 
     ids: list[int] = Field(min_length=1)
     is_revive: bool | None = None
+    is_backlog: bool | None = None
     prio: bool | None = None
     label_id: int | None = None
 
@@ -277,12 +285,21 @@ class CardMove(SQLModel):
 
     column_id: int
     position: int | None = None
+    # move only: set backlog flag, position then counts active cards first
+    is_backlog: bool | None = None
 
 
 class ExportResponse(SQLModel):
     """Exported board text."""
 
     text: str
+
+
+class CardCleanup(SQLModel):
+    """Cleanup: card ids to delete and to move to backlog (disjoint)."""
+
+    delete_ids: list[int] = Field(default_factory=list)
+    backlog_ids: list[int] = Field(default_factory=list)
 
 
 class CountResponse(SQLModel):

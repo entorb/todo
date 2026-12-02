@@ -8,7 +8,7 @@ import { deleteBoard } from "@/client/index.ts"
 import BoardColumn from "@/components/BoardColumn.vue"
 import BulkBar from "@/components/BulkBar.vue"
 import BoardEditDialog from "@/components/dialogs/BoardEditDialog.vue"
-import DeleteCardsDialog from "@/components/dialogs/DeleteCardsDialog.vue"
+import CleanupDialog from "@/components/dialogs/CleanupDialog.vue"
 import ExportDialog from "@/components/dialogs/ExportDialog.vue"
 import ManageLabelsDialog from "@/components/dialogs/ManageLabelsDialog.vue"
 import { errorMessage } from "@/services/apiClient.ts"
@@ -101,7 +101,7 @@ function confirmDeleteBoard() {
   })
 }
 
-function openDialog(component: typeof ExportDialog | typeof DeleteCardsDialog) {
+function openDialog(component: typeof ExportDialog | typeof CleanupDialog) {
   if (store.board == null) return
   $q.dialog({ component, componentProps: { boardId: store.board.id } })
 }
@@ -321,12 +321,12 @@ async function logout() {
                   <q-separator />
                   <q-item
                     clickable
-                    @click="openDialog(DeleteCardsDialog)"
+                    @click="openDialog(CleanupDialog)"
                   >
                     <q-item-section avatar>
-                      <q-icon name="delete_sweep" />
+                      <q-icon name="cleaning_services" />
                     </q-item-section>
-                    <q-item-section>Delete Cards</q-item-section>
+                    <q-item-section>Cleanup</q-item-section>
                   </q-item>
                   <q-item
                     clickable

@@ -8,7 +8,6 @@ NotFoundError. Board and column management is owner-only, cards are member-allow
 
 import re
 from collections.abc import Callable
-from datetime import timedelta
 
 from sqlalchemy import ColumnElement, case, func, or_
 from sqlalchemy.exc import IntegrityError
@@ -21,7 +20,6 @@ from app.sort import card_sort_by_date, card_sort_by_prio_label_name
 
 _KEY_PATTERN = re.compile(r"^[a-zA-Z0-9._~-]+$")
 _COLOR_PATTERN = re.compile(r"^#[0-9a-f]{6}$")
-COMPLETED_CUTOFF_DAYS = 14
 
 
 class NotFoundError(LookupError):
@@ -62,6 +60,14 @@ def _migrate() -> None:
     with Session(engine) as s:
         if s.get(User, 1) is None:
             s.add(User(id=1, name="Torben"))
+            s.commit()
+        card_cols = {
+            r[1] for r in s.connection().exec_driver_sql("PRAGMA table_info(card)")
+        }
+        if "is_backlog" not in card_cols:
+            s.connection().exec_driver_sql(
+                "ALTER TABLE card ADD COLUMN is_backlog BOOLEAN NOT NULL DEFAULT 0"
+            )
             s.commit()
 
 
@@ -326,7 +332,8 @@ def _get_cards(s: Session, column_id: int) -> list[Card]:
         s.exec(
             select(Card)
             .where(Card.column_id == column_id)
-            .order_by(col(Card.position), col(Card.id))
+            # backlog last: FE drag index over active cards == insert index here
+            .order_by(col(Card.is_backlog), col(Card.position), col(Card.id))
         ).all()
     )
 
@@ -351,6 +358,8 @@ def update_card(s: Session, card: Card, data: dict) -> Card:
         card.date_completed = utcnow() if data["is_completed"] else None
     if "is_revive" in data and data["is_revive"] is not None:
         card.is_revive = data["is_revive"]
+    if "is_backlog" in data and data["is_backlog"] is not None:
+        card.is_backlog = data["is_backlog"]
     if "prio" in data:
         card.prio = data["prio"]
     if "label_id" in data:
@@ -367,9 +376,16 @@ def _renumber(cards: list[Card]) -> None:
 
 
 def move_card(
-    s: Session, card: Card, target_column_id: int, position: int | None
+    s: Session,
+    card: Card,
+    target_column_id: int,
+    position: int | None,
+    *,
+    is_backlog: bool | None = None,
 ) -> Card:
     """Move card to column/position, renumber source and target columns."""
+    if is_backlog is not None:
+        card.is_backlog = is_backlog
     source_column_id = card.column_id
     source = [c for c in _get_cards(s, source_column_id) if c.id != card.id]
     target = (
@@ -411,74 +427,52 @@ def delete_card(s: Session, card: Card) -> None:
 
 
 def bulk_update_cards(s: Session, card_ids: list[int], data: dict) -> None:
-    """Set is_revive / prio / label_id on many cards with one UPDATE."""
-    values = {k: v for k, v in data.items() if k in {"is_revive", "prio", "label_id"}}
-    if values.get("is_revive", True) is None:
-        del values["is_revive"]
+    """Set is_revive / is_backlog / prio / label_id on many cards with one UPDATE."""
+    keys = {"is_revive", "is_backlog", "prio", "label_id"}
+    values = {k: v for k, v in data.items() if k in keys}
+    for k in ("is_revive", "is_backlog"):
+        if values.get(k, True) is None:
+            del values[k]
     if values:
         s.exec(update(Card).where(col(Card.id).in_(card_ids)).values(**values))
         s.commit()
 
 
-# Bulk delete
-
-
-def _delete_conditions(mode: str) -> tuple[list, bool]:
-    """Return (extra where conditions, reset_repeats) for a delete mode."""
-    if mode == "completed":
-        return [col(Card.date_completed).is_not(None)], True
-    if mode == "2w":
-        cutoff = utcnow() - timedelta(days=COMPLETED_CUTOFF_DAYS)
-        return [
-            col(Card.date_completed).is_not(None),
-            col(Card.date_completed) < cutoff,
-        ], False
-    return [], True  # all
+# Cleanup
 
 
 def _board_column_ids(s: Session, board_id: int) -> list[int]:
     return [c.id for c in _get_columns(s, board_id) if c.id is not None]
 
 
-def get_deletable_cards(s: Session, board_id: int, mode: str) -> list[Card]:
-    """Preview: non-revive cards a delete with this mode would remove."""
-    col_ids = _board_column_ids(s, board_id)
-    conditions, _ = _delete_conditions(mode)
-    return list(
-        s.exec(
-            select(Card)
-            .where(
-                col(Card.column_id).in_(col_ids),
-                col(Card.is_revive).is_(False),
-                *conditions,
-            )
-            .order_by(col(Card.column_id), col(Card.position))
-        ).all()
-    )
-
-
-def delete_cards(s: Session, board_id: int, mode: str) -> int:
-    """Delete non-revive cards per mode, optionally reset revive cards."""
+def cleanup_cards(
+    s: Session, board_id: int, delete_ids: list[int], backlog_ids: list[int]
+) -> int:
+    """Delete / move to backlog given cards of this board, reset completed revive."""
+    if set(delete_ids) & set(backlog_ids):
+        msg = "A card cannot be deleted and moved to backlog"
+        raise ConflictError(msg)
     col_ids = _board_column_ids(s, board_id)
     if not col_ids:
         return 0
-    conditions, reset_repeats = _delete_conditions(mode)
-    result = s.exec(
-        delete(Card).where(
-            col(Card.column_id).in_(col_ids),
-            col(Card.is_revive).is_(False),
-            *conditions,
-        )
+    on_board = col(Card.column_id).in_(col_ids)  # ignores foreign ids
+    result = s.exec(delete(Card).where(on_board, col(Card.id).in_(delete_ids)))
+    s.exec(
+        update(Card)
+        .where(on_board, col(Card.id).in_(backlog_ids))
+        .values(is_backlog=True)
     )
-    count = result.rowcount or 0
-    if reset_repeats:
-        s.exec(
-            update(Card)
-            .where(col(Card.column_id).in_(col_ids), col(Card.is_revive).is_(True))
-            .values(date_completed=None)
+    s.exec(
+        update(Card)
+        .where(
+            on_board,
+            col(Card.is_revive).is_(True),
+            col(Card.date_completed).is_not(None),
         )
+        .values(date_completed=None, date_created=utcnow())  # age restarts
+    )
     s.commit()
-    return count
+    return result.rowcount or 0
 
 
 # Sorting

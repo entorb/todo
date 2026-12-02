@@ -6,6 +6,9 @@ import type {
   BulkUpdateCardsData,
   BulkUpdateCardsErrors,
   BulkUpdateCardsResponses,
+  CleanupCardsData,
+  CleanupCardsErrors,
+  CleanupCardsResponses,
   CopyCardData,
   CopyCardErrors,
   CopyCardResponses,
@@ -21,18 +24,12 @@ import type {
   CreateLabelData,
   CreateLabelErrors,
   CreateLabelResponses,
-  DeletableCardsData,
-  DeletableCardsErrors,
-  DeletableCardsResponses,
   DeleteBoardData,
   DeleteBoardErrors,
   DeleteBoardResponses,
   DeleteCardData,
   DeleteCardErrors,
   DeleteCardResponses,
-  DeleteCardsData,
-  DeleteCardsErrors,
-  DeleteCardsResponses,
   DeleteColumnData,
   DeleteColumnErrors,
   DeleteColumnResponses,
@@ -245,33 +242,22 @@ export const exportBoard = <ThrowOnError extends boolean = true>(
   })
 
 /**
- * Deletable Cards
+ * Cleanup Cards
  *
- * Preview of cards a delete with this mode would remove.
+ * Delete / move to backlog given cards, reset completed revive cards.
  */
-export const deletableCards = <ThrowOnError extends boolean = true>(
-  options: Options<DeletableCardsData, ThrowOnError>,
-): RequestResult<DeletableCardsResponses, DeletableCardsErrors, ThrowOnError> =>
-  (options.client ?? client).get<DeletableCardsResponses, DeletableCardsErrors, ThrowOnError>({
+export const cleanupCards = <ThrowOnError extends boolean = true>(
+  options: Options<CleanupCardsData, ThrowOnError>,
+): RequestResult<CleanupCardsResponses, CleanupCardsErrors, ThrowOnError> =>
+  (options.client ?? client).post<CleanupCardsResponses, CleanupCardsErrors, ThrowOnError>({
     responseType: "json",
     security: [{ scheme: "bearer", type: "http" }],
-    url: "/api/boards/{board_id}/cards/deletable",
+    url: "/api/boards/{board_id}/cleanup",
     ...options,
-  })
-
-/**
- * Delete Cards
- *
- * Delete non-repeat cards (completed, all, completed > 2 weeks).
- */
-export const deleteCards = <ThrowOnError extends boolean = true>(
-  options: Options<DeleteCardsData, ThrowOnError>,
-): RequestResult<DeleteCardsResponses, DeleteCardsErrors, ThrowOnError> =>
-  (options.client ?? client).delete<DeleteCardsResponses, DeleteCardsErrors, ThrowOnError>({
-    responseType: "json",
-    security: [{ scheme: "bearer", type: "http" }],
-    url: "/api/boards/{board_id}/cards",
-    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   })
 
 /**
@@ -348,7 +334,7 @@ export const createCard = <ThrowOnError extends boolean = true>(
 /**
  * Bulk Update Cards
  *
- * Set revive / prio / label on many cards. Explicit null unsets prio/label.
+ * Set revive / backlog / prio / label on many cards. Null unsets prio/label.
  */
 export const bulkUpdateCards = <ThrowOnError extends boolean = true>(
   options: Options<BulkUpdateCardsData, ThrowOnError>,
