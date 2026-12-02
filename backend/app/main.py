@@ -53,6 +53,8 @@ app = FastAPI(
     lifespan=lifespan,
     # clean operation ids -> clean names in generated TS client
     generate_unique_id_function=lambda route: route.name,
+    # no public API docs in PROD (also disables /docs and /redoc)
+    openapi_url=None if settings.env == "PROD" else "/openapi.json",
 )
 
 
