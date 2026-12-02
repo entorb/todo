@@ -16,6 +16,9 @@ def hash_secret(secret: str) -> str:
 
 def verify_secret(secret: str, secret_hashed: str) -> bool:
     """Verify a plain text secret against a bcrypt hash."""
+    # bcrypt >= 5 raises ValueError above 72 bytes, such secrets never match
+    if len(secret.encode("utf-8")) > 72:  # noqa: PLR2004
+        return False
     return bcrypt.checkpw(secret.encode("utf-8"), secret_hashed.encode("utf-8"))
 
 

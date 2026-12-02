@@ -224,3 +224,19 @@ def test_label_writes_owner_only(
 def test_sentry_test_needs_auth(client: TestClient):
     """Sentry test endpoint is not public."""
     assert client.get("/sentry-test").status_code in {401, 403}
+
+
+def test_input_limits(client: TestClient, auth_headers: dict):
+    """Overlong titles / names and huge id lists are rejected with 422."""
+    h = auth_headers
+    _, col_id, _ = _setup(client, h)
+    r = client.post(
+        "/api/cards", json={"column_id": col_id, "title": "x" * 2001}, headers=h
+    )
+    assert r.status_code == 422
+    r = client.post("/api/boards", json={"name": "x" * 101}, headers=h)
+    assert r.status_code == 422
+    r = client.patch(
+        "/api/cards/bulk", json={"ids": [1] * 1001, "prio": True}, headers=h
+    )
+    assert r.status_code == 422

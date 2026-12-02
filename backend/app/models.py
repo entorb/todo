@@ -130,11 +130,16 @@ class BoardMember(SQLModel, table=True):
 
 # API schemas
 
+# input limits: keep rows small, id lists below SQLite's bound-parameter limit
+NAME_MAX = 100
+TITLE_MAX = 2000
+IDS_MAX = 1000
+
 
 class LoginRequest(SQLModel):
     """Login with secret only (user is identified by secret)."""
 
-    secret: str = Field(min_length=1)
+    secret: str = Field(min_length=1, max_length=200)
 
 
 class TokenResponse(SQLModel):
@@ -154,8 +159,8 @@ class UserInfo(SQLModel):
 class LabelIn(SQLModel):
     """Create or update a label."""
 
-    name: str = Field(min_length=1)
-    color: str
+    name: str = Field(min_length=1, max_length=NAME_MAX)
+    color: str = Field(max_length=7)
 
 
 class LabelPublic(SQLModel):
@@ -222,47 +227,47 @@ class BoardPublic(SQLModel):
 class BoardCreate(SQLModel):
     """Create a board. Key defaults to lowercased name."""
 
-    name: str = Field(min_length=1)
-    key: str | None = None
+    name: str = Field(min_length=1, max_length=NAME_MAX)
+    key: str | None = Field(default=None, max_length=NAME_MAX)
 
 
 class BoardUpdate(SQLModel):
     """Rename board and/or change its key."""
 
-    name: str | None = Field(default=None, min_length=1)
-    key: str | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=NAME_MAX)
+    key: str | None = Field(default=None, max_length=NAME_MAX)
 
 
 class ColumnCreate(SQLModel):
     """Create a column at the end of a board, default name if none given."""
 
     board_id: int
-    name: str | None = Field(default=None, min_length=1)
+    name: str | None = Field(default=None, min_length=1, max_length=NAME_MAX)
 
 
 class ColumnUpdate(SQLModel):
     """Rename a column."""
 
-    name: str = Field(min_length=1)
+    name: str = Field(min_length=1, max_length=NAME_MAX)
 
 
 class IdList(SQLModel):
     """Ordered list of ids, e.g. new column order."""
 
-    ids: list[int]
+    ids: list[int] = Field(max_length=IDS_MAX)
 
 
 class CardCreate(SQLModel):
     """Create a card at the end of a column."""
 
     column_id: int
-    title: str = Field(min_length=1)
+    title: str = Field(min_length=1, max_length=TITLE_MAX)
 
 
 class CardUpdate(SQLModel):
     """Partial card update. Explicit null for prio/label_id unsets them."""
 
-    title: str | None = Field(default=None, min_length=1)
+    title: str | None = Field(default=None, min_length=1, max_length=TITLE_MAX)
     is_completed: bool | None = None
     is_revive: bool | None = None
     is_backlog: bool | None = None
@@ -273,7 +278,7 @@ class CardUpdate(SQLModel):
 class CardBulkUpdate(SQLModel):
     """Same update for many cards. Explicit null for prio/label_id unsets them."""
 
-    ids: list[int] = Field(min_length=1)
+    ids: list[int] = Field(min_length=1, max_length=IDS_MAX)
     is_revive: bool | None = None
     is_backlog: bool | None = None
     prio: bool | None = None
@@ -298,8 +303,8 @@ class ExportResponse(SQLModel):
 class CardCleanup(SQLModel):
     """Cleanup: card ids to delete and to move to backlog (disjoint)."""
 
-    delete_ids: list[int] = Field(default_factory=list)
-    backlog_ids: list[int] = Field(default_factory=list)
+    delete_ids: list[int] = Field(default_factory=list, max_length=IDS_MAX)
+    backlog_ids: list[int] = Field(default_factory=list, max_length=IDS_MAX)
 
 
 class CountResponse(SQLModel):

@@ -47,3 +47,10 @@ def test_wrong_signature_and_missing_claims(client: TestClient):
         r = client.get("/api/boards", headers={"Authorization": f"Bearer {token}"})
         assert r.status_code == 401
         assert r.json()["detail"] == "Could not validate credentials"
+
+
+def test_login_long_secret(client: TestClient):
+    """bcrypt rejects > 72 bytes: must be a clean 401 / 422, never 500."""
+    r = client.post("/api/auth/login", json={"secret": "ä" * 50})  # 100 bytes
+    assert r.status_code == 401
+    assert client.post("/api/auth/login", json={"secret": "a" * 201}).status_code == 422
