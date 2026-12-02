@@ -108,6 +108,21 @@ describe("BoardView", () => {
     expect(member.find('[aria-label="Sort by date"]').exists()).toBe(true)
   })
 
+  it("refreshes board when tab becomes visible", async () => {
+    vi.mocked(getBoard).mockResolvedValue({ data: board(true) } as never)
+    const { wrapper } = mountApp(BoardView, { boardKey: "a" })
+    await flushPromises()
+    vi.mocked(getBoard).mockClear()
+    document.dispatchEvent(new Event("visibilitychange"))
+    // other tests' views stay mounted, so count is relative: unmount removes exactly one listener
+    const calls = vi.mocked(getBoard).mock.calls.length
+    expect(calls).toBeGreaterThan(0)
+    wrapper.unmount()
+    vi.mocked(getBoard).mockClear()
+    document.dispatchEvent(new Event("visibilitychange"))
+    expect(getBoard).toHaveBeenCalledTimes(calls - 1)
+  })
+
   it("empty board offers first column", async () => {
     vi.mocked(getBoard).mockResolvedValue({ data: board(true, []) } as never)
     const { wrapper } = mountApp(BoardView, { boardKey: "a" })

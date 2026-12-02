@@ -46,8 +46,14 @@ watch(
   },
   { immediate: true },
 )
+// pick up changes from other devices / members when returning to the tab
+function onVisible() {
+  if (document.visibilityState === "visible") void store.refresh()
+}
+document.addEventListener("visibilitychange", onVisible)
 onUnmounted(() => {
   document.title = "Todo"
+  document.removeEventListener("visibilitychange", onVisible)
 })
 
 const columns = computed({
