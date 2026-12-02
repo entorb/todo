@@ -155,6 +155,10 @@ def test_member_card_actions_only(
     ]:
         r = client.request(method, url, json=body, headers=m)
         assert r.status_code < 300, (method, url, r.status_code)
+    # fresh card: cleanup must fail on ownership, not on a missing card
+    card_id = client.post(
+        "/api/cards", json={"column_id": col_id, "title": "keep"}, headers=auth_headers
+    ).json()["id"]
     for method, url, body in [
         ("PATCH", f"/api/boards/{board_id}", {"name": "x"}),
         ("DELETE", f"/api/boards/{board_id}", None),
@@ -167,6 +171,8 @@ def test_member_card_actions_only(
     ]:
         r = client.request(method, url, json=body, headers=m)
         assert r.status_code == 404, (method, url, r.status_code)
+    cards = client.get("/api/boards/plan", headers=auth_headers).json()["columns"][0]
+    assert card_id in [c["id"] for c in cards["cards"]]
 
 
 def test_owner_edit_and_delete(client: TestClient, auth_headers: dict):

@@ -194,6 +194,18 @@ class TestCard:
         crud.move_card(session, bl, a, 0, is_backlog=False)
         assert _titles(session, a) == ["bl", "3", "1"]
 
+    def test_new_card_appends_after_cleanup_gap(self, session):
+        board = _board(session, "gap")
+        assert board.id is not None
+        a = crud.create_column(session, board.id).id
+        assert a is not None
+        c1, c2, _c3 = _cards(session, a, "1", "2", "3")
+        assert c1.id is not None
+        assert c2.id is not None
+        crud.cleanup_cards(session, board.id, [c1.id, c2.id], [])  # "3" keeps pos 2
+        crud.create_card(session, a, "4")
+        assert _titles(session, a) == ["3", "4"]
+
     def test_cleanup_on_board_without_columns(self, session):
         board = _board(session, "empty")
         assert board.id is not None

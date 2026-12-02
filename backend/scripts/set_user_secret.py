@@ -35,6 +35,9 @@ def main() -> None:
         if len(secret) < 12:  # noqa: PLR2004
             print("Secret must have at least 12 characters.")
             sys.exit(1)
+        if len(secret.encode("utf-8")) > 72:  # noqa: PLR2004
+            print("Secret must have at most 72 bytes (bcrypt limit).")
+            sys.exit(1)
         if getpass.getpass("Repeat: ") != secret:
             print("Secrets differ.")
             sys.exit(1)

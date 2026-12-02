@@ -238,6 +238,7 @@ function onCardDrop(event: DraggableEvent) {
       >
         <TodoCard
           v-for="card in backlog"
+          v-show="!(store.hideCompleted && card.date_completed != null)"
           :key="card.id"
           :card="card"
           :column-name="column.name"

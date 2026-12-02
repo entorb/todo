@@ -56,6 +56,12 @@ watch(
   },
   { immediate: true },
 )
+// board refresh while open: keep user choices, add new cards, drop removed ones
+watch(allCards, (cards) => {
+  choice.value = Object.fromEntries(
+    cards.map((c) => [c.id, choice.value[c.id] ?? presetAction(preset.value, c)]),
+  )
+})
 
 function options(card: CardPublic) {
   const opts = card.is_backlog ? ACTIONS.filter((a) => a.value !== "backlog") : ACTIONS

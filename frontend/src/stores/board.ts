@@ -45,8 +45,12 @@ export const useBoardStore = defineStore("board", () => {
     labels.value = (await listLabels()).data
   }
 
+  let loadSeq = 0
+  /** Only the latest request may set the board, older responses are dropped. */
   async function loadBoard(key: string, touch = false): Promise<void> {
-    board.value = (await getBoard({ path: { key }, query: { touch } })).data
+    const seq = ++loadSeq
+    const { data } = await getBoard({ path: { key }, query: { touch } })
+    if (seq === loadSeq) board.value = data
   }
 
   /** Reload current board from server. */

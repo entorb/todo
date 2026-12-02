@@ -347,15 +347,18 @@ def _get_cards(s: Session, column_id: int) -> list[Card]:
     )
 
 
-def _count_cards(s: Session, column_id: int) -> int:
+def _next_position(s: Session, column_id: int) -> int:
+    """Position after the highest one, cleanup can leave gaps."""
     return s.exec(
-        select(func.count()).select_from(Card).where(Card.column_id == column_id)
+        select(func.coalesce(func.max(Card.position) + 1, 0)).where(
+            Card.column_id == column_id
+        )
     ).one()
 
 
 def create_card(s: Session, column_id: int, title: str) -> Card:
     """Create a new card at the end of the column."""
-    position = _count_cards(s, column_id)
+    position = _next_position(s, column_id)
     card = Card(column_id=column_id, title=_clean_title(title), position=position)
     s.add(card)
     s.commit()
@@ -422,7 +425,7 @@ def copy_card(s: Session, card: Card, target_column_id: int) -> Card:
     new_card = Card(
         column_id=target_column_id,
         title=card.title,
-        position=_count_cards(s, target_column_id),
+        position=_next_position(s, target_column_id),
         label_id=card.label_id,
         is_revive=card.is_revive,
         prio=card.prio,

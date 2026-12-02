@@ -31,6 +31,12 @@ if settings.env == "PROD":
         dsn="https://7ca6442c26bbc22d5f6ce361630dd03e@o4507139041525760.ingest.de.sentry.io/4512292047552592",
         # auto integrations import every installed SDK at startup -> RAM
         auto_enabling_integrations=False,
+        # sdk 3 defaults send bodies + frame locals: login secret, card titles
+        data_collection={
+            "user_info": False,
+            "http_bodies": [],
+            "stack_frame_variables": False,
+        },
         integrations=[
             LoggingIntegration(event_level=logging.ERROR),
             StarletteIntegration(),
