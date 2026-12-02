@@ -508,6 +508,13 @@ def get_labels(s: Session) -> list[Label]:
     return list(s.exec(select(Label).order_by(Label.name)).all())
 
 
+def check_label_writer(s: Session, user_id: int) -> None:
+    """Raise ConflictError unless user owns a board (members must not edit labels)."""
+    if s.exec(select(Board.id).where(Board.owner_id == user_id)).first() is None:
+        msg = "Only board owners can edit labels"
+        raise ConflictError(msg)
+
+
 def get_label(s: Session, label_id: int) -> Label:
     """Return label or raise NotFoundError."""
     label = s.get(Label, label_id)

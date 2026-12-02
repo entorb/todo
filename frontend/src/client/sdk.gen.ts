@@ -438,7 +438,7 @@ export const listLabels = <ThrowOnError extends boolean = true>(
 /**
  * Create Label
  *
- * Create a label, name and color must be unique.
+ * Create a label, name and color must be unique. Board owners only.
  */
 export const createLabel = <ThrowOnError extends boolean = true>(
   options: Options<CreateLabelData, ThrowOnError>,
@@ -457,7 +457,7 @@ export const createLabel = <ThrowOnError extends boolean = true>(
 /**
  * Delete Label
  *
- * Delete a label, cards lose it.
+ * Delete a label, cards lose it. Board owners only.
  */
 export const deleteLabel = <ThrowOnError extends boolean = true>(
   options: Options<DeleteLabelData, ThrowOnError>,
@@ -471,7 +471,7 @@ export const deleteLabel = <ThrowOnError extends boolean = true>(
 /**
  * Update Label
  *
- * Update label name and color.
+ * Update label name and color. Board owners only.
  */
 export const updateLabel = <ThrowOnError extends boolean = true>(
   options: Options<UpdateLabelData, ThrowOnError>,
@@ -511,6 +511,7 @@ export const triggerError = <ThrowOnError extends boolean = true>(
 ): RequestResult<TriggerErrorResponses, unknown, ThrowOnError> =>
   (options?.client ?? client).get<TriggerErrorResponses, unknown, ThrowOnError>({
     responseType: "json",
+    security: [{ scheme: "bearer", type: "http" }],
     url: "/sentry-test",
     ...options,
   })

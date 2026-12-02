@@ -12,7 +12,7 @@ from slowapi.errors import RateLimitExceeded
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app import crud
-from app.api.deps import limiter
+from app.api.deps import CurrentUser, limiter
 from app.api.routes import auth, boards, cards, columns, labels
 from app.core.config import get_settings
 
@@ -115,6 +115,6 @@ def health() -> dict[str, str]:
 
 # https://entorb.net/be/todo/sentry-test
 @app.get("/sentry-test")
-async def trigger_error() -> None:
+async def trigger_error(_user: CurrentUser) -> None:
     """Test."""
     _ = 1 / 0

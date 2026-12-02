@@ -203,3 +203,24 @@ def test_owner_edit_and_delete(client: TestClient, auth_headers: dict):
     assert r.status_code == 404
     assert client.delete(f"/api/boards/{board_id}", headers=h).status_code == 204
     assert client.get("/api/boards/new", headers=h).status_code == 404
+
+
+def test_label_writes_owner_only(
+    client: TestClient, auth_headers: dict, other_headers: dict
+):
+    """Users without own board (e.g. members) cannot create/edit/delete labels."""
+    _setup(client, auth_headers)
+    body = {"name": "Work", "color": "#ff0000"}
+    label_id = client.post("/api/labels", json=body, headers=auth_headers).json()["id"]
+    assert (
+        client.post("/api/labels", json=body, headers=other_headers).status_code == 409
+    )
+    url = f"/api/labels/{label_id}"
+    assert client.patch(url, json=body, headers=other_headers).status_code == 409
+    assert client.delete(url, headers=other_headers).status_code == 409
+    assert client.get("/api/labels", headers=other_headers).status_code == 200
+
+
+def test_sentry_test_needs_auth(client: TestClient):
+    """Sentry test endpoint is not public."""
+    assert client.get("/sentry-test").status_code in {401, 403}

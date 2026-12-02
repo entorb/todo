@@ -307,17 +307,17 @@ async function logout() {
                   </q-item-section>
                   <q-item-section>Switch Board</q-item-section>
                 </q-item>
-                <q-separator />
-                <q-item
-                  clickable
-                  @click="manageLabels"
-                >
-                  <q-item-section avatar>
-                    <q-icon name="label" />
-                  </q-item-section>
-                  <q-item-section>Manage Labels</q-item-section>
-                </q-item>
                 <template v-if="isOwner">
+                  <q-separator />
+                  <q-item
+                    clickable
+                    @click="manageLabels"
+                  >
+                    <q-item-section avatar>
+                      <q-icon name="label" />
+                    </q-item-section>
+                    <q-item-section>Manage Labels</q-item-section>
+                  </q-item>
                   <q-separator />
                   <q-item
                     clickable
