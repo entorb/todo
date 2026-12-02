@@ -15,7 +15,16 @@ from sqlalchemy.orm import selectinload  # type: ignore[attr-defined]
 from sqlmodel import Session, SQLModel, col, delete, select, update
 
 from app.core.db import get_engine
-from app.models import Board, BoardMember, Card, Column, Label, User, utcnow
+from app.models import (
+    Board,
+    BoardMember,
+    Card,
+    CardUpdate,
+    Column,
+    Label,
+    User,
+    utcnow,
+)
 from app.sort import card_sort_by_date, card_sort_by_prio_label_name
 
 _KEY_PATTERN = re.compile(r"^[a-zA-Z0-9._~-]+$")
@@ -354,22 +363,20 @@ def create_card(s: Session, column_id: int, title: str) -> Card:
     return card
 
 
-def update_card(s: Session, card: Card, data: dict) -> Card:
-    """Partial update, data from CardUpdate.model_dump(exclude_unset=True)."""
-    if "title" in data and data["title"] is not None:
-        title = _clean_title(data["title"])
-        if title:
-            card.title = title
-    if "is_completed" in data and data["is_completed"] is not None:
-        card.date_completed = utcnow() if data["is_completed"] else None
-    if "is_revive" in data and data["is_revive"] is not None:
-        card.is_revive = data["is_revive"]
-    if "is_backlog" in data and data["is_backlog"] is not None:
-        card.is_backlog = data["is_backlog"]
-    if "prio" in data:
-        card.prio = data["prio"]
-    if "label_id" in data:
-        card.label_id = data["label_id"]
+def update_card(s: Session, card: Card, data: CardUpdate) -> Card:
+    """Partial update, only fields set in data. Explicit null unsets prio/label_id."""
+    if data.title is not None and (title := _clean_title(data.title)):
+        card.title = title
+    if data.is_completed is not None:
+        card.date_completed = utcnow() if data.is_completed else None
+    if data.is_revive is not None:
+        card.is_revive = data.is_revive
+    if data.is_backlog is not None:
+        card.is_backlog = data.is_backlog
+    if "prio" in data.model_fields_set:
+        card.prio = data.prio
+    if "label_id" in data.model_fields_set:
+        card.label_id = data.label_id
     s.add(card)
     s.commit()
     s.refresh(card)

@@ -1,7 +1,7 @@
 import pytest
 from app import crud
 from app.core.security import hash_secret, verify_secret
-from app.models import Board, BoardMember, Card, Label, User
+from app.models import Board, BoardMember, Card, CardUpdate, Label, User
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -121,15 +121,17 @@ class TestCard:
     def test_update(self, session, cols):
         (card,) = _cards(session, cols[0], "x")
         crud.update_card(
-            session, card, {"is_completed": True, "prio": True, "is_revive": True}
+            session,
+            card,
+            CardUpdate(is_completed=True, prio=True, is_revive=True),
         )
         assert card.is_completed
         assert card.prio is True
         assert card.is_revive
-        crud.update_card(session, card, {"is_completed": False, "prio": None})
+        crud.update_card(session, card, CardUpdate(is_completed=False, prio=None))
         assert not card.is_completed
         assert card.prio is None
-        crud.update_card(session, card, {"title": "   "})
+        crud.update_card(session, card, CardUpdate(title="   "))
         assert card.title == "x"
 
     def test_move_renumbers(self, session, cols):
@@ -148,7 +150,7 @@ class TestCard:
     def test_copy(self, session, cols):
         a, b = cols
         (card,) = _cards(session, a, "x")
-        crud.update_card(session, card, {"is_completed": True, "prio": False})
+        crud.update_card(session, card, CardUpdate(is_completed=True, prio=False))
         new = crud.copy_card(session, card, b)
         assert (new.title, new.prio, new.is_completed) == ("x", False, False)
 
@@ -181,7 +183,7 @@ class TestCard:
     def test_move_with_backlog(self, session, cols):
         a = cols[0]
         c1, bl, _c3 = _cards(session, a, "1", "bl", "3")
-        crud.update_card(session, bl, {"is_backlog": True})
+        crud.update_card(session, bl, CardUpdate(is_backlog=True))
         assert _titles(session, a) == ["1", "3", "bl"]
         # index counts active cards only, backlog stays last
         crud.move_card(session, c1, a, 1)
@@ -203,8 +205,8 @@ class TestCard:
         gone, later, keep, repeat, open_repeat = _cards(
             session, a, "gone", "later", "keep", "repeat", "open_repeat"
         )
-        crud.update_card(session, repeat, {"is_completed": True, "is_revive": True})
-        crud.update_card(session, open_repeat, {"is_revive": True})
+        crud.update_card(session, repeat, CardUpdate(is_completed=True, is_revive=True))
+        crud.update_card(session, open_repeat, CardUpdate(is_revive=True))
         other = _board(session, "other")
         assert other.id is not None
         other_col = crud.create_column(session, other.id).id
@@ -235,9 +237,9 @@ class TestCard:
         board = crud.get_board(session, 1, crud.get_column(session, 1, a).board_id)
         lbl = crud.save_label(session, Label(), "Alpha", "#000000")
         done, _plain, labeled, prio = _cards(session, a, "done", "b", "a", "prio")
-        crud.update_card(session, done, {"is_completed": True, "prio": True})
-        crud.update_card(session, labeled, {"label_id": lbl.id})
-        crud.update_card(session, prio, {"prio": True})
+        crud.update_card(session, done, CardUpdate(is_completed=True, prio=True))
+        crud.update_card(session, labeled, CardUpdate(label_id=lbl.id))
+        crud.update_card(session, prio, CardUpdate(prio=True))
         crud.sort_cards(session, board, "prio")
         session.expire_all()
         assert _titles(session, a) == ["prio", "b", "a", "done"]
@@ -265,7 +267,7 @@ class TestLabel:
         assert column.id is not None
         (card,) = _cards(session, column.id, "x")
         lbl = crud.save_label(session, Label(), "L", "#111111")
-        crud.update_card(session, card, {"label_id": lbl.id})
+        crud.update_card(session, card, CardUpdate(label_id=lbl.id))
         crud.delete_label(session, lbl)
         session.expire_all()
         assert crud.get_card(session, 1, card.id).label_id is None  # type: ignore[arg-type]

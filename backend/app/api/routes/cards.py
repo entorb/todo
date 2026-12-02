@@ -9,9 +9,9 @@ from app.models import CardBulkUpdate, CardCreate, CardMove, CardPublic, CardUpd
 router = APIRouter()
 
 
-def _check_label(session: SessionDep, data: dict) -> None:
-    if data.get("label_id") is not None:
-        crud.get_label(session, data["label_id"])
+def _check_label(session: SessionDep, label_id: int | None) -> None:
+    if label_id is not None:
+        crud.get_label(session, label_id)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -30,7 +30,7 @@ def bulk_update_cards(
     """Set revive / backlog / prio / label on many cards. Null unsets prio/label."""
     crud.check_cards_owned(session, user.user_id, data.ids)
     values = data.model_dump(exclude_unset=True, exclude={"ids"})
-    _check_label(session, values)
+    _check_label(session, data.label_id)
     crud.bulk_update_cards(session, data.ids, values)
 
 
@@ -40,9 +40,8 @@ def update_card(
 ) -> CardPublic:
     """Partial update. Explicit null unsets prio/label."""
     card = crud.get_card(session, user.user_id, card_id)
-    values = data.model_dump(exclude_unset=True)
-    _check_label(session, values)
-    card = crud.update_card(session, card, values)
+    _check_label(session, data.label_id)
+    card = crud.update_card(session, card, data)
     return CardPublic.model_validate(card, from_attributes=True)
 
 
