@@ -12,7 +12,7 @@ FastAPI + SQLModel + SQLite. Layout like full-stack-fastapi-template. Run all co
 | `app/core/security.py` | bcrypt `hash_secret`, JWT `create_access_token` / `decode_token` |
 | `app/api/deps.py` | `SessionDep`, `CurrentUser` (`UserInfo`), `limiter` (slowapi, PROD only) |
 | `app/api/routes/` | `auth`, `boards`, `columns`, `cards`, `labels` — thin HTTP layer |
-| `app/models.py` | tables (`label`, `card`, `column_`, `user`, `board`) + API schemas (`*Public`, `*Create`, `*Update`, ...) |
+| `app/models.py` | tables (`label`, `card`, `column_`, `user`, `board`, `board_member`) + API schemas (`*Public`, `*Create`, `*Update`, ...) |
 | `app/crud.py` | ALL DB access, validation, startup seed (`_migrate`) |
 | `app/sort.py` | card sort keys, `app/export_service.py` markdown/JSON export |
 | `scripts/` | CLI: `set_user_secret`, `create_board`, `delete_board`, ... (`uv run python -m scripts.<name>`) |

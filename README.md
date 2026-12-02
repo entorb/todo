@@ -16,6 +16,6 @@ Setup, scripts and architecture: [AGENTS.md](AGENTS.md). Deployment: [deployment
 ## Code checks
 
 - Many tools for code checks are used in this repo, see GH Action [check.yml](.github/workflows/check.yml) and [script/](scripts/) for local running of `scripts/chk_*.sh`, run all via [scripts/run_checks.sh](scripts/run_checks.sh).
-- [SonarQube](https://sonarcloud.io/summary/overall?id=entorb_timer)
+- [SonarQube](https://sonarcloud.io/summary/overall?id=entorb_todo)
 
 [![SonarQube Cloud](https://sonarcloud.io/images/project_badges/sonarcloud-light.svg)](https://sonarcloud.io/summary/overall?id=entorb_todo)

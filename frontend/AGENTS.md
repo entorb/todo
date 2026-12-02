@@ -30,7 +30,7 @@ await store.run(async () => updateColumn({ path: { column_id: id }, body: { name
 
 ## Dialogs
 
-Open via `$q.dialog({ component: XyzDialog, componentProps })`. Component uses `useDialogPluginComponent()` and declares `defineEmits<{ ok: [payload?: unknown]; hide: [] }>()`. See `components/dialogs/DeleteCardsDialog.vue`.
+Open via `$q.dialog({ component: XyzDialog, componentProps })`. Component uses `useDialogPluginComponent()` and declares `defineEmits<{ ok: [payload?: unknown]; hide: [] }>()`. See `components/dialogs/BoardEditDialog.vue`.
 
 ## Tests
 

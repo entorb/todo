@@ -85,7 +85,7 @@ Same as korrekturleser: `POST /api/auth/login {secret}` → bcrypt check against
 
 ### Ownership
 
-Every board / column / card access goes through `crud.get_board|get_column|get_card` with `owner_id` from JWT → foreign data is 404. Labels are global.
+Every board / column / card access goes through `crud.get_board|get_column|get_card` with `user_id` from JWT → foreign data is 404. Access = board owner or `BoardMember` (members: cards only, `owner_only=False`; board / column management owner-only). Labels are global; creating / editing / deleting them requires owning ≥1 board (`crud.check_label_writer`).
 
 ### Errors
 
