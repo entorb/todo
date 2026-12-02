@@ -78,6 +78,7 @@ describe("TodoCard", () => {
 
   it("menu: move and copy to chosen column", async () => {
     seedBoard({ id: 1, key: "b", columns: [] })
+    vi.mocked(moveCard).mockResolvedValue({ data: { ...CARD, column_id: 8 } } as never)
     const { wrapper } = setup()
     const dialog = dialogOk(wrapper.vm.$q, 8)
     const notify = vi.spyOn(wrapper.vm.$q, "notify")

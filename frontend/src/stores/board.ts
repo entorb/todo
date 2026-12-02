@@ -100,17 +100,13 @@ export const useBoardStore = defineStore("board", () => {
     if (board.value != null) board.value.columns = columns
   }
 
-  async function addCard(columnId: number, title: string) {
-    return await run(async () => createCard({ body: { column_id: columnId, title } }))
-  }
-
-  /** Patch card, apply server response locally (no board reload); reload only on error. */
-  async function patchCard(cardId: number, body: CardUpdate): Promise<boolean> {
+  /** Run card API call, apply returned card locally (no board reload); reload only on error. */
+  async function applyCard(
+    action: () => Promise<{ data: CardPublic }>,
+    apply: (card: CardPublic) => void,
+  ): Promise<boolean> {
     try {
-      const { data } = await updateCard({ path: { card_id: cardId }, body })
-      const column = board.value?.columns.find((c) => c.id === data.column_id)
-      const idx = column?.cards.findIndex((c) => c.id === cardId) ?? -1
-      if (column != null && idx >= 0) column.cards[idx] = data
+      apply((await action()).data)
       return true
     } catch (err) {
       Notify.create({ type: "warning", message: errorMessage(err) })
@@ -119,27 +115,63 @@ export const useBoardStore = defineStore("board", () => {
     }
   }
 
+  function replaceLocal(card: CardPublic): void {
+    for (const column of board.value?.columns ?? []) {
+      const idx = column.cards.findIndex((c) => c.id === card.id)
+      if (idx >= 0) column.cards[idx] = card
+    }
+  }
+
+  /** Remove card everywhere, append to its column's active cards (before backlog, like server order). */
+  function appendLocal(card: CardPublic): void {
+    const columns = board.value?.columns ?? []
+    for (const column of columns) column.cards = column.cards.filter((c) => c.id !== card.id)
+    const target = columns.find((c) => c.id === card.column_id) // missing: moved to other board
+    if (target == null) return
+    const idx = target.cards.findIndex((c) => c.is_backlog)
+    target.cards.splice(idx < 0 ? target.cards.length : idx, 0, card)
+  }
+
+  async function addCard(columnId: number, title: string) {
+    return await applyCard(
+      async () => createCard({ body: { column_id: columnId, title } }),
+      appendLocal,
+    )
+  }
+
+  /** Patch card, apply server response locally (no board reload); reload only on error. */
+  async function patchCard(cardId: number, body: CardUpdate): Promise<boolean> {
+    return await applyCard(
+      async () => updateCard({ path: { card_id: cardId }, body }),
+      replaceLocal,
+    )
+  }
+
   async function removeCard(cardId: number) {
     return await run(async () => deleteCard({ path: { card_id: cardId } }))
   }
 
+  /** With position (drag & drop): lists are already reordered locally, only sync the card. */
   async function moveCardTo(
     cardId: number,
     columnId: number,
     position?: number,
     isBacklog?: boolean,
   ) {
-    return await run(async () =>
-      moveCard({
-        path: { card_id: cardId },
-        body: { column_id: columnId, position, is_backlog: isBacklog },
-      }),
+    return await applyCard(
+      async () =>
+        moveCard({
+          path: { card_id: cardId },
+          body: { column_id: columnId, position, is_backlog: isBacklog },
+        }),
+      position == null ? appendLocal : replaceLocal,
     )
   }
 
   async function copyCardTo(cardId: number, columnId: number) {
-    return await run(async () =>
-      copyCard({ path: { card_id: cardId }, body: { column_id: columnId } }),
+    return await applyCard(
+      async () => copyCard({ path: { card_id: cardId }, body: { column_id: columnId } }),
+      appendLocal,
     )
   }
 
