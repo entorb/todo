@@ -55,4 +55,4 @@ uberspace web backend add /be/todo port 9003
 uberspace web backend list
 ```
 
-The login rate limit uses `X-Forwarded-For`, trusted only from `127.0.0.1,::1` (see `--forwarded-allow-ips` in [fastapi-todo.service](backend/app/fastapi-todo.service)). Verify in `journalctl --user -u fastapi-todo` that real client IPs show up.
+The login rate limit uses `X-Forwarded-For`, trusted only from `127.0.0.1,::1,100.64.167.1` (Uberspace proxy) (see `--forwarded-allow-ips` in [fastapi-todo.service](backend/app/fastapi-todo.service)). Verify in `journalctl --user -u fastapi-todo` that real client IPs show up. If it logs only one `100.64.x.x` address for all requests, the proxy IP changed: update `--forwarded-allow-ips`, otherwise all clients share one rate limit bucket.
