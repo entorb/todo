@@ -38,7 +38,7 @@ def update_column(
 
 ## crud.py
 
-- Every board/column/card lookup via `get_board|get_column|get_card(session, owner_id, id)` → raises `NotFoundError` (404) if missing or foreign.
+- Every board/column/card lookup via `get_board|get_column|get_card(session, user_id, id)` → raises `NotFoundError` (404) if missing or foreign.
 - Validation / duplicates → raise `ConflictError("user facing message")` (409). Do not raise `HTTPException` here.
 - Strip text inputs (`_clean_title` for titles).
 - Schema change → add idempotent step in `_migrate()` (runs every startup).

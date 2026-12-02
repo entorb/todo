@@ -113,26 +113,26 @@ def _board_access(user_id: int) -> ColumnElement[bool]:
 
 
 def get_board(
-    s: Session, owner_id: int, board_id: int, *, owner_only: bool = True
+    s: Session, user_id: int, board_id: int, *, owner_only: bool = True
 ) -> Board:
     """Return board, owner-only unless told otherwise, or raise NotFoundError."""
     board = s.get(Board, board_id)
     if board is None:
         raise NotFoundError
-    if board.owner_id != owner_id and (
-        owner_only or s.get(BoardMember, (board_id, owner_id)) is None
+    if board.owner_id != user_id and (
+        owner_only or s.get(BoardMember, (board_id, user_id)) is None
     ):
         raise NotFoundError
     return board
 
 
-def get_board_by_key(s: Session, owner_id: int, key: str) -> Board:
+def get_board_by_key(s: Session, user_id: int, key: str) -> Board:
     """Load accessible board with columns and cards eagerly loaded."""
     # ponytail: selectinload fetches every card on every page load; fine for
     # personal boards. Upgrade path: per-column lazy load or pagination.
     board = s.exec(
         select(Board)
-        .where(Board.key == key, _board_access(owner_id))
+        .where(Board.key == key, _board_access(user_id))
         .options(selectinload(Board.columns).selectinload(Column.cards))  # type: ignore[arg-type]
     ).first()
     if board is None:
@@ -141,10 +141,10 @@ def get_board_by_key(s: Session, owner_id: int, key: str) -> Board:
 
 
 def get_column(
-    s: Session, owner_id: int, column_id: int, *, owner_only: bool = True
+    s: Session, user_id: int, column_id: int, *, owner_only: bool = True
 ) -> Column:
     """Return column, owner-only unless told otherwise, or raise NotFoundError."""
-    access = col(Board.owner_id) == owner_id if owner_only else _board_access(owner_id)
+    access = col(Board.owner_id) == user_id if owner_only else _board_access(user_id)
     column = s.exec(
         select(Column).join(Board).where(Column.id == column_id, access)
     ).first()
@@ -153,26 +153,26 @@ def get_column(
     return column
 
 
-def get_card(s: Session, owner_id: int, card_id: int) -> Card:
+def get_card(s: Session, user_id: int, card_id: int) -> Card:
     """Return card on an accessible board or raise NotFoundError."""
     card = s.exec(
         select(Card)
         .join(Column)
         .join(Board)
-        .where(Card.id == card_id, _board_access(owner_id))
+        .where(Card.id == card_id, _board_access(user_id))
     ).first()
     if card is None:
         raise NotFoundError
     return card
 
 
-def check_cards_owned(s: Session, owner_id: int, card_ids: list[int]) -> None:
+def check_cards_owned(s: Session, user_id: int, card_ids: list[int]) -> None:
     """Raise NotFoundError unless all cards are on accessible boards."""
     owned = s.exec(
         select(Card.id)
         .join(Column)
         .join(Board)
-        .where(col(Card.id).in_(card_ids), _board_access(owner_id))
+        .where(col(Card.id).in_(card_ids), _board_access(user_id))
     ).all()
     if set(owned) != set(card_ids):
         raise NotFoundError
@@ -188,12 +188,12 @@ def touch_last_login(s: Session, board: Board) -> None:
     s.commit()
 
 
-def get_boards_with_columns(s: Session, owner_id: int) -> list[Board]:
+def get_boards_with_columns(s: Session, user_id: int) -> list[Board]:
     """Return accessible boards (owned or member) with columns, no cards."""
     return list(
         s.exec(
             select(Board)
-            .where(_board_access(owner_id))
+            .where(_board_access(user_id))
             .options(selectinload(Board.columns))  # type: ignore[arg-type]
             .order_by(Board.name)
         ).all()
